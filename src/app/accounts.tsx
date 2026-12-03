@@ -1,8 +1,10 @@
+import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { ModalScreen } from '@/components/ModalScreen';
 import { confirm } from '@/components/TransactionEditor';
-import { Button, Card, IconBubble, T, Tap, haptic } from '@/components/ui';
+import { Button, Card, IconBubble, SectionHeader, T, Tap, haptic } from '@/components/ui';
+import { dayTitle } from '@/lib/dates';
 import { currencySymbol, formatMoney } from '@/lib/format';
 import { accountBalance } from '@/lib/stats';
 import { categoryColors } from '@/store/defaults';
@@ -17,6 +19,7 @@ export default function Accounts() {
   const { c } = useTheme();
   const accounts = useStore((s) => s.accounts);
   const transactions = useStore((s) => s.transactions);
+  const transfers = useStore((s) => s.transfers);
   const currency = useStore((s) => s.settings.currency);
   const saveAccount = useStore((s) => s.saveAccount);
   const deleteAccount = useStore((s) => s.deleteAccount);
@@ -38,7 +41,7 @@ export default function Accounts() {
             <T v="h3" style={{ flex: 1 }}>
               {a.name}
             </T>
-            <T v="h3">{formatMoney(accountBalance(a, transactions), currency)}</T>
+            <T v="h3">{formatMoney(accountBalance(a, transactions, transfers), currency)}</T>
           </Tap>
         ))}
       </View>
@@ -121,13 +124,42 @@ export default function Accounts() {
           ) : null}
         </Card>
       ) : (
-        <Button
-          title="Новый счёт"
-          icon="add"
-          style={{ marginTop: 16 }}
-          onPress={() => setDraft({ name: '', icon: 'wallet', color: categoryColors[4], initialBalance: '' })}
-        />
+        <View style={{ flexDirection: 'row', gap: 10, marginTop: 16 }}>
+          <Button
+            title="Новый счёт"
+            icon="add"
+            kind="ghost"
+            style={{ flex: 1 }}
+            onPress={() => setDraft({ name: '', icon: 'wallet', color: categoryColors[4], initialBalance: '' })}
+          />
+          <Button title="Перевод" icon="swap-horizontal" style={{ flex: 1 }} onPress={() => router.push('/transfer/new')} />
+        </View>
       )}
+
+      {transfers.length ? (
+        <View style={{ marginTop: 26, gap: 10 }}>
+          <SectionHeader title="Переводы" />
+          {transfers.slice(0, 30).map((t) => {
+            const from = accounts.find((a) => a.id === t.fromId);
+            const to = accounts.find((a) => a.id === t.toId);
+            return (
+              <Tap key={t.id} scale={0.98} onPress={() => router.push(`/transfer/${t.id}`)} style={styles.transfer}>
+                <IconBubble icon="swap-horizontal" color={c.blueLight} size={46} />
+                <View style={{ flex: 1, gap: 2 }}>
+                  <T v="label" numberOfLines={1}>
+                    {from?.name ?? '—'} → {to?.name ?? '—'}
+                  </T>
+                  <T v="caption" muted numberOfLines={1}>
+                    {dayTitle(new Date(t.date))}
+                    {t.note ? ` · ${t.note}` : ''}
+                  </T>
+                </View>
+                <T v="h3">{formatMoney(t.amount, currency)}</T>
+              </Tap>
+            );
+          })}
+        </View>
+      ) : null}
     </ModalScreen>
   );
 }
@@ -137,5 +169,6 @@ const styles = StyleSheet.create({
   previewRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   input: { flex: 1, height: 52, borderRadius: 14, paddingHorizontal: 14, fontFamily: font.semibold, fontSize: 16, outlineStyle: 'none' } as any,
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  transfer: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 6 },
   swatch: { width: 32, height: 32, borderRadius: 16, borderWidth: 2.5 },
 });

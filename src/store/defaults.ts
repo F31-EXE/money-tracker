@@ -67,10 +67,6 @@ export function demoTransactions(): Transaction[] {
     if (d.getDate() === 20) {
       add({ type: 'income', amount: 60000, categoryId: 'salary', accountId: 'card', note: '', date: at(day, 10) });
     }
-    if (d.getDate() === 1) {
-      add({ type: 'expense', amount: 45000, categoryId: 'home', accountId: 'card', note: 'Аренда', date: at(day, 9) });
-      add({ type: 'expense', amount: 799, categoryId: 'subs', accountId: 'card', note: 'Музыка', date: at(day, 12) });
-    }
     if (d.getDate() === 12) {
       add({ type: 'expense', amount: 5400, categoryId: 'home', accountId: 'card', note: 'Коммуналка', date: at(day, 19) });
     }

@@ -7,8 +7,8 @@ import { T, haptic } from './ui';
 
 const WEEK = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
 
-/** Compact month grid; future days are disabled. Keeps the time of `value`. */
-export function Calendar({ value, onChange }: { value: Date; onChange: (d: Date) => void }) {
+/** Compact month grid; future days are disabled unless `allowFuture`. Keeps the time of `value`. */
+export function Calendar({ value, onChange, allowFuture }: { value: Date; onChange: (d: Date) => void; allowFuture?: boolean }) {
   const { c } = useTheme();
   const [month, setMonth] = useState(() => startOfMonth(value));
   const today = startOfDay(new Date());
@@ -16,7 +16,7 @@ export function Calendar({ value, onChange }: { value: Date; onChange: (d: Date)
   const days = daysInMonth(month);
   const cells: (number | null)[] = [...Array(offset).fill(null), ...Array.from({ length: days }, (_, i) => i + 1)];
   while (cells.length % 7) cells.push(null);
-  const canNext = addMonths(month, 1) <= today;
+  const canNext = allowFuture || addMonths(month, 1) <= today;
 
   return (
     <View style={[styles.wrap, { backgroundColor: c.surface }]}>
@@ -40,7 +40,7 @@ export function Calendar({ value, onChange }: { value: Date; onChange: (d: Date)
         {cells.map((d, i) => {
           if (!d) return <View key={i} style={styles.cell} />;
           const date = new Date(month.getFullYear(), month.getMonth(), d, value.getHours(), value.getMinutes());
-          const future = startOfDay(date) > today;
+          const future = !allowFuture && startOfDay(date) > today;
           const selected = sameDay(date, value);
           const isToday = sameDay(date, today);
           return (

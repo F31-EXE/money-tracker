@@ -2,9 +2,9 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { GroupedTransactions } from '@/components/TransactionList';
-import { Button, Empty, HeaderButton, IconBubble, SheetScreen, T } from '@/components/ui';
+import { Button, Empty, HeaderButton, IconBubble, Progress, SheetScreen, T, Tap } from '@/components/ui';
 import { formatMoney, plural } from '@/lib/format';
-import { monthTotals } from '@/lib/stats';
+import { budgetColor, monthTotals } from '@/lib/stats';
 import { useStore } from '@/store';
 import { useTheme } from '@/theme';
 
@@ -40,6 +40,7 @@ export default function CategoryDetail() {
         />
       }
       header={
+        <>
         <View style={styles.header}>
           <IconBubble icon={category.icon} color={category.color} size={64} />
           <View style={{ flex: 1 }}>
@@ -54,6 +55,25 @@ export default function CategoryDetail() {
             </T>
           </View>
         </View>
+        {category.type === 'expense' ? (
+          <Tap onPress={() => router.push('/budgets')} style={{ marginTop: 18, gap: 8 }}>
+            {category.budget ? (
+              <>
+                <Progress value={monthValue / category.budget} color={budgetColor(monthValue / category.budget, c)} track={c.trackFill} height={10} />
+                <T v="caption" color={c.headerText}>
+                  {monthValue <= category.budget
+                    ? `Лимит ${formatMoney(category.budget, currency)} · осталось ${formatMoney(category.budget - monthValue, currency)}`
+                    : `Лимит ${formatMoney(category.budget, currency)} превышен на ${formatMoney(monthValue - category.budget, currency)}`}
+                </T>
+              </>
+            ) : (
+              <T v="caption" color={c.headerText}>
+                + Задать лимит на месяц
+              </T>
+            )}
+          </Tap>
+        ) : null}
+        </>
       }
     >
       {items.length ? (

@@ -1,4 +1,4 @@
-import type { Account, Category, Transaction } from '@/store';
+import type { Account, Category, Transaction, Transfer } from '@/store';
 import { addMonths, sameMonth } from './dates';
 
 export const signed = (t: Transaction) => (t.type === 'income' ? t.amount : -t.amount);
@@ -7,10 +7,25 @@ export function totalBalance(transactions: Transaction[], accounts: Account[]) {
   return accounts.reduce((s, a) => s + a.initialBalance, 0) + transactions.reduce((s, t) => s + signed(t), 0);
 }
 
-export function accountBalance(account: Account, transactions: Transaction[]) {
-  return transactions
-    .filter((t) => t.accountId === account.id)
-    .reduce((s, t) => s + signed(t), account.initialBalance);
+/** Transfers move money between own accounts, so they only matter per account, not in totals. */
+export function accountBalance(account: Account, transactions: Transaction[], transfers: Transfer[] = []) {
+  let sum = account.initialBalance;
+  for (const t of transactions) if (t.accountId === account.id) sum += signed(t);
+  for (const t of transfers) {
+    if (t.fromId === account.id) sum -= t.amount;
+    if (t.toId === account.id) sum += t.amount;
+  }
+  return sum;
+}
+
+/** Spent this month per expense category, for category budgets. */
+export function categorySpent(transactions: Transaction[], month: Date) {
+  const map = new Map<string, number>();
+  for (const t of transactions) {
+    if (t.type !== 'expense' || !sameMonth(new Date(t.date), month)) continue;
+    map.set(t.categoryId, (map.get(t.categoryId) ?? 0) + t.amount);
+  }
+  return map;
 }
 
 export function monthTotals(transactions: Transaction[], month: Date) {
@@ -77,4 +92,11 @@ export function dailyExpenses(transactions: Transaction[], month: Date, days: nu
     if (t.type === 'expense' && sameMonth(d, month)) arr[d.getDate() - 1] += t.amount;
   }
   return arr as number[];
+}
+
+/** Colour for a budget bar: calm → warning → over. */
+export function budgetColor(ratio: number, c: { accent: string }) {
+  if (ratio > 1) return '#FF6B6B';
+  if (ratio > 0.85) return '#FFB547';
+  return c.accent;
 }

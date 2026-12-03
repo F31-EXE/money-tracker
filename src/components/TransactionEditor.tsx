@@ -92,9 +92,10 @@ export function TransactionEditor({ existing }: { existing?: Transaction }) {
       right={existing ? <HeaderButton icon="trash-outline" label="Удалить" onPress={onDelete} /> : undefined}
       header={
         <View style={{ marginTop: 22, alignItems: 'center' }}>
-          <Segmented
+          <Segmented<TxType | 'transfer'>
             value={type}
             onChange={(t) => {
+              if (t === 'transfer') return router.replace('/transfer/new');
               setType(t);
               setCategoryId('');
               setOpen('category');
@@ -102,6 +103,7 @@ export function TransactionEditor({ existing }: { existing?: Transaction }) {
             options={[
               { key: 'expense', label: 'Расход' },
               { key: 'income', label: 'Доход' },
+              ...(existing ? [] : [{ key: 'transfer' as const, label: 'Перевод' }]),
             ]}
             style={{ alignSelf: 'stretch', backgroundColor: c.bg }}
           />

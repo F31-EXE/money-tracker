@@ -12,8 +12,19 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 import { View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { LockScreen, useAutoLock } from '@/components/LockScreen';
+import { useAppEffects } from '@/lib/effects';
+import { useLock, useLockHydrated } from '@/lib/lock';
+import { useCloudSync } from '@/lib/sync';
 import { useHydrated } from '@/store';
 import { useTheme } from '@/theme';
+
+function Effects() {
+  useAppEffects();
+  useAutoLock();
+  useCloudSync();
+  return null;
+}
 
 // Keep the native splash up until fonts and saved data are ready.
 SplashScreen.preventAutoHideAsync();
@@ -29,7 +40,10 @@ export default function RootLayout() {
     Jost_500Medium,
     Jost_600SemiBold,
   });
-  const hydrated = useHydrated();
+  const dataReady = useHydrated();
+  const lockReady = useLockHydrated();
+  const hydrated = dataReady && lockReady;
+  const locked = useLock((s) => s.locked);
   const { c, mode } = useTheme();
   const ready = fontsLoaded && hydrated;
 
@@ -49,9 +63,11 @@ export default function RootLayout() {
     <SafeAreaProvider>
       <ThemeProvider value={navTheme}>
         <StatusBar style={mode === 'dark' ? 'light' : 'dark'} />
+        <Effects />
         <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: c.header }, animation: 'slide_from_right' }}>
           <Stack.Screen name="(tabs)" />
         </Stack>
+        {locked ? <LockScreen /> : null}
       </ThemeProvider>
     </SafeAreaProvider>
   );

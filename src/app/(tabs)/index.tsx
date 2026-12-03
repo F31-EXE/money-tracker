@@ -5,7 +5,7 @@ import { StyleSheet, View } from 'react-native';
 import { BudgetSummary } from '@/components/BudgetSummary';
 import { Ring } from '@/components/charts';
 import { TransactionRow } from '@/components/TransactionList';
-import { Button, Empty, HeaderButton, SectionHeader, Segmented, SheetScreen, T } from '@/components/ui';
+import { Button, Empty, HeaderButton, SectionHeader, Segmented, SheetScreen, T, Tap } from '@/components/ui';
 import { formatMoney } from '@/lib/format';
 import { inPeriod, type Period } from '@/lib/period';
 import { byCategoryWhere, monthTotals } from '@/lib/stats';
@@ -24,7 +24,9 @@ export default function Home() {
   const { c } = useTheme();
   const transactions = useStore((s) => s.transactions);
   const categories = useStore((s) => s.categories);
-  const { currency, name } = useStore((s) => s.settings);
+  const { currency, name, homeGoalId } = useStore((s) => s.settings);
+  const goals = useStore((s) => s.goals);
+  const goal = goals.find((g) => g.id === homeGoalId) ?? goals[0];
   const loadDemo = useStore((s) => s.loadDemo);
   const [period, setPeriod] = useState<Exclude<Period, 'year'>>('month');
 
@@ -54,16 +56,23 @@ export default function Home() {
       header={<BudgetSummary />}
     >
       <View style={[styles.hero, { backgroundColor: c.accent }]}>
-        <View style={styles.heroLeft}>
-          <Ring value={savings} size={76} stroke={3.5} color={c.blueDeep} track="#F1FFF3">
-            <T v="h3" color="#052224" style={{ fontFamily: font.semibold }}>
-              {Math.round(savings * 100)}%
+        {/* The ring tracks a savings goal; without goals it shows the month's savings rate. */}
+        <Tap
+          scale={0.95}
+          onPress={() => router.push(goal ? `/goals/${goal.id}` : '/goals')}
+          containerStyle={styles.heroLeft}
+          style={{ alignItems: 'center' }}
+        >
+          <Ring value={goal ? goal.saved / goal.target : savings} size={76} stroke={3.5} color={c.blueDeep} track="#F1FFF3">
+            {goal ? <Ionicons name={goal.icon as any} size={22} color="#052224" /> : null}
+            <T v={goal ? 'caption' : 'h3'} color="#052224" style={{ fontFamily: font.semibold }}>
+              {Math.round((goal ? goal.saved / goal.target : savings) * 100)}%
             </T>
           </Ring>
-          <T v="caption" color="#052224" style={{ textAlign: 'center', marginTop: 6 }}>
-            Сбережения{'\n'}за месяц
+          <T v="caption" color="#052224" style={{ textAlign: 'center', marginTop: 6 }} numberOfLines={2}>
+            {goal ? goal.name : 'Сбережения\nза месяц'}
           </T>
-        </View>
+        </Tap>
         <View style={styles.heroDivider} />
         <View style={{ flex: 1, gap: 12 }}>
           <View style={styles.heroStat}>
@@ -128,7 +137,7 @@ export default function Home() {
 
 const styles = StyleSheet.create({
   hero: { borderRadius: radius.lg, padding: 22, flexDirection: 'row', alignItems: 'center', overflow: 'hidden' },
-  heroLeft: { alignItems: 'center', width: 96 },
+  heroLeft: { width: 96 },
   heroDivider: { width: 2, alignSelf: 'stretch', backgroundColor: '#F1FFF3', marginHorizontal: 16, borderRadius: 1 },
   heroStat: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   heroLine: { height: 2, backgroundColor: '#F1FFF3', borderRadius: 1 },

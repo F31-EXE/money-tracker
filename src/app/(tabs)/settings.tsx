@@ -6,6 +6,8 @@ import { Platform, Pressable, Share, StyleSheet, TextInput, View } from 'react-n
 import { confirm } from '@/components/TransactionEditor';
 import { HeaderButton, IconBubble, Segmented, SheetScreen, T, Tap, haptic } from '@/components/ui';
 import { currencies, currencySymbol, formatMoney, plural } from '@/lib/format';
+import { useLock } from '@/lib/lock';
+import { useAuthUser } from '@/lib/sync';
 import { useStore, type ThemePref } from '@/store';
 import { font, useTheme } from '@/theme';
 
@@ -20,9 +22,12 @@ export default function Profile() {
   const accCount = useStore((s) => s.accounts.length);
   const loadDemo = useStore((s) => s.loadDemo);
   const resetAll = useStore((s) => s.resetAll);
-  const [budget, setBudget] = useState(settings.monthlyBudget ? String(settings.monthlyBudget) : '');
+  const goalCount = useStore((s) => s.goals.length);
+  const recCount = useStore((s) => s.recurring.filter((r) => r.active).length);
+  const user = useAuthUser();
+  const lockOn = useLock((s) => s.enabled);
   const [name, setName] = useState(settings.name);
-  const [open, setOpen] = useState<'currency' | 'budget' | 'theme' | null>(null);
+  const [open, setOpen] = useState<'currency' | 'theme' | null>(null);
 
   const toggle = (k: typeof open) => setOpen((o) => (o === k ? null : k));
   const initials = (settings.name || 'Я')
@@ -33,8 +38,8 @@ export default function Profile() {
     .toUpperCase();
 
   const exportData = () => {
-    const { transactions, categories, accounts, settings } = useStore.getState();
-    const json = JSON.stringify({ transactions, categories, accounts, settings }, null, 2);
+    const { transactions, categories, accounts, transfers, recurring, goals, settings } = useStore.getState();
+    const json = JSON.stringify({ transactions, categories, accounts, transfers, recurring, goals, settings }, null, 2);
     if (Platform.OS === 'web') {
       const a = document.createElement('a');
       a.href = URL.createObjectURL(new Blob([json], { type: 'application/json' }));
@@ -44,8 +49,6 @@ export default function Profile() {
       Share.share({ message: json });
     }
   };
-
-  const saveBudget = () => update({ monthlyBudget: parseInt(budget, 10) || 0 });
 
   return (
     <SheetScreen
@@ -82,6 +85,27 @@ export default function Profile() {
       </View>
 
       <View style={{ marginTop: 28, gap: 6 }}>
+        <Row
+          icon={user ? 'cloud-done-outline' : 'cloud-outline'}
+          color={c.accent}
+          title="Синхронизация"
+          value={user ? (user.email ?? 'включена') : 'выкл.'}
+          onPress={() => router.push('/sync')}
+        />
+        <Row icon="lock-closed-outline" color={c.blueDeep} title="Защита входа" value={lockOn ? 'вкл.' : 'выкл.'} onPress={() => router.push('/security')} />
+
+        <Group title="Планирование" />
+        <Row icon="flag-outline" color={c.blue} title="Цели" value={goalCount ? `${goalCount}` : undefined} onPress={() => router.push('/goals')} />
+        <Row icon="repeat-outline" color={c.blueLight} title="Регулярные платежи" value={recCount ? `${recCount}` : undefined} onPress={() => router.push('/recurring')} />
+        <Row
+          icon="speedometer-outline"
+          color={c.blueDeep}
+          title="Бюджеты"
+          value={settings.monthlyBudget ? formatMoney(settings.monthlyBudget, settings.currency) : 'не заданы'}
+          onPress={() => router.push('/budgets')}
+        />
+
+        <Group title="Данные" />
         <Row icon="wallet-outline" color={c.blueLight} title="Счета" value={`${accCount}`} onPress={() => router.push('/accounts')} />
         <Row icon="layers-outline" color={c.blue} title="Категории" value={`${catCount}`} onPress={() => router.push('/category/manage')} />
         <Row
@@ -118,40 +142,6 @@ export default function Profile() {
           </Panel>
         ) : null}
 
-        <Row
-          icon="flame-outline"
-          color={c.blueLight}
-          title="Бюджет на месяц"
-          value={settings.monthlyBudget ? formatMoney(settings.monthlyBudget, settings.currency) : 'не задан'}
-          open={open === 'budget'}
-          onPress={() => toggle('budget')}
-        />
-        {open === 'budget' ? (
-          <Panel>
-            <View style={styles.budgetRow}>
-              <TextInput
-                autoFocus
-                value={budget}
-                onChangeText={(v) => setBudget(v.replace(/\D/g, ''))}
-                onBlur={saveBudget}
-                onSubmitEditing={() => {
-                  saveBudget();
-                  setOpen(null);
-                }}
-                placeholder="Например, 80000"
-                placeholderTextColor={c.textFaint}
-                keyboardType="number-pad"
-                returnKeyType="done"
-                style={[styles.budgetInput, { color: c.text, backgroundColor: c.bg }]}
-              />
-              <T v="h3">{currencySymbol(settings.currency)}</T>
-            </View>
-            <T v="caption" muted style={{ marginTop: 8, marginHorizontal: 4 }}>
-              Лимит покажется в шапке главного экрана. 0 — без лимита.
-            </T>
-          </Panel>
-        ) : null}
-
         <Row icon="contrast-outline" color={c.blue} title="Оформление" value={themeLabel[settings.theme]} open={open === 'theme'} onPress={() => toggle('theme')} />
         {open === 'theme' ? (
           <Panel>
@@ -168,6 +158,8 @@ export default function Profile() {
           </Panel>
         ) : null}
 
+        <Group title="Прочее" />
+        <Row icon="document-text-outline" color={c.blue} title="Импорт выписки (CSV)" onPress={() => router.push('/import')} />
         <Row icon="sparkles-outline" color={c.blueDeep} title="Загрузить демо-данные" onPress={loadDemo} />
         <Row icon="download-outline" color={c.blueLight} title="Экспорт в JSON" onPress={exportData} />
         <Row
@@ -177,7 +169,6 @@ export default function Profile() {
           onPress={() =>
             confirm('Сбросить все данные?', 'Операции, счета и категории вернутся к исходному состоянию.', () => {
               resetAll();
-              setBudget('');
               setName('');
             })
           }
@@ -185,13 +176,21 @@ export default function Profile() {
       </View>
 
       <T v="caption" faint style={{ textAlign: 'center', marginTop: 28 }}>
-        Moneta 2.0 · данные хранятся только на этом устройстве
+        Moneta 2.1 · {user ? 'данные синхронизируются с облаком' : 'данные хранятся только на этом устройстве'}
       </T>
     </SheetScreen>
   );
 }
 
 const themeLabel: Record<ThemePref, string> = { system: 'авто', light: 'светлая', dark: 'тёмная' };
+
+function Group({ title }: { title: string }) {
+  return (
+    <T v="caption" muted style={{ marginTop: 14, marginLeft: 4, textTransform: 'uppercase', letterSpacing: 0.8 }}>
+      {title}
+    </T>
+  );
+}
 
 function Panel({ children }: { children: ReactNode }) {
   const { c } = useTheme();
@@ -236,6 +235,4 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 16, paddingVertical: 6 },
   panel: { borderRadius: 22, padding: 8, marginBottom: 6 },
   option: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, height: 44, borderRadius: 16 },
-  budgetRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingRight: 10 },
-  budgetInput: { flex: 1, height: 46, borderRadius: 16, paddingHorizontal: 14, fontFamily: font.semibold, fontSize: 16, outlineStyle: 'none' } as any,
 });

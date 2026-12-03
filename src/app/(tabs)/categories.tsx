@@ -3,9 +3,9 @@ import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { BudgetSummary } from '@/components/BudgetSummary';
-import { HeaderButton, Segmented, SheetScreen, T, Tap } from '@/components/ui';
+import { HeaderButton, Progress, Segmented, SheetScreen, T, Tap } from '@/components/ui';
 import { formatCompact, currencySymbol } from '@/lib/format';
-import { byCategory } from '@/lib/stats';
+import { budgetColor, byCategory } from '@/lib/stats';
 import { useStore, type TxType } from '@/store';
 import { useTheme } from '@/theme';
 
@@ -60,6 +60,11 @@ export default function Categories() {
               <T v="h3" numberOfLines={1} style={{ textAlign: 'center' }}>
                 {cat.name}
               </T>
+              {cat.budget ? (
+                <View style={styles.budget}>
+                  <Progress value={total / cat.budget} color={budgetColor(total / cat.budget, c)} track={c.surface} height={5} />
+                </View>
+              ) : null}
             </Tap>
           );
         })}
@@ -79,6 +84,14 @@ export default function Categories() {
       <T v="caption" faint style={{ textAlign: 'center', marginTop: 18 }}>
         Суммы на плитках — за текущий месяц
       </T>
+      {type === 'expense' ? (
+        <Tap onPress={() => router.push('/budgets')} containerStyle={{ alignSelf: 'center', marginTop: 10 }} style={styles.link}>
+          <Ionicons name="speedometer-outline" size={16} color={c.income} />
+          <T v="label" color={c.income}>
+            Лимиты по категориям
+          </T>
+        </Tap>
+      ) : null}
     </SheetScreen>
   );
 }
@@ -88,5 +101,7 @@ const styles = StyleSheet.create({
   cellBox: { width: '33.333%', paddingHorizontal: 6 },
   cell: { alignItems: 'center', gap: 14 },
   tile: { width: '100%', maxWidth: 110, aspectRatio: 1.08, borderRadius: 25, alignItems: 'center', justifyContent: 'center' },
+  budget: { width: '80%', maxWidth: 90, marginTop: -8 },
+  link: { flexDirection: 'row', alignItems: 'center', gap: 6, padding: 8 },
   badge: { position: 'absolute', bottom: -8, paddingHorizontal: 8, paddingVertical: 2, borderRadius: 10 },
 });

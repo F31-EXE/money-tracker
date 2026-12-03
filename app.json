@@ -45,6 +45,20 @@
             "backgroundColor": "#052224"
           }
         }
+      ],
+      "expo-secure-store",
+      [
+        "expo-local-authentication",
+        {
+          "faceIDPermission": "Moneta использует Face ID, чтобы быстро и безопасно открывать приложение."
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "color": "#00D09E",
+          "defaultChannel": "reminders"
+        }
       ]
     ],
     "experiments": {
