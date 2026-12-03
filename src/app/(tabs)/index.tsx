@@ -1,15 +1,16 @@
 import { Ionicons } from '@expo/vector-icons';
-import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
-import { useMemo } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
-import { GroupedTransactions } from '@/components/TransactionList';
-import { Button, Card, Empty, IconBubble, Progress, Screen, SectionHeader, T, Tap } from '@/components/ui';
-import { daysInMonth, monthTitle } from '@/lib/dates';
-import { formatMoney, formatNumber, currencySymbol } from '@/lib/format';
-import { accountBalance, byCategory, monthTotals, totalBalance } from '@/lib/stats';
+import { useMemo, useState } from 'react';
+import { StyleSheet, View } from 'react-native';
+import { BudgetSummary } from '@/components/BudgetSummary';
+import { Ring } from '@/components/charts';
+import { TransactionRow } from '@/components/TransactionList';
+import { Button, Empty, HeaderButton, SectionHeader, Segmented, SheetScreen, T } from '@/components/ui';
+import { formatMoney } from '@/lib/format';
+import { inPeriod, type Period } from '@/lib/period';
+import { byCategoryWhere, monthTotals } from '@/lib/stats';
 import { useStore } from '@/store';
-import { radius, useTheme } from '@/theme';
+import { font, radius, useTheme } from '@/theme';
 
 function greeting() {
   const h = new Date().getHours();
@@ -22,176 +23,113 @@ function greeting() {
 export default function Home() {
   const { c } = useTheme();
   const transactions = useStore((s) => s.transactions);
-  const accounts = useStore((s) => s.accounts);
   const categories = useStore((s) => s.categories);
-  const { currency, monthlyBudget } = useStore((s) => s.settings);
+  const { currency, name } = useStore((s) => s.settings);
   const loadDemo = useStore((s) => s.loadDemo);
+  const [period, setPeriod] = useState<Exclude<Period, 'year'>>('month');
 
-  const now = new Date();
-  const balance = totalBalance(transactions, accounts);
-  const month = useMemo(() => monthTotals(transactions, now), [transactions]);
-  const top = useMemo(() => byCategory(transactions, categories, now, 'expense').slice(0, 4), [transactions, categories]);
-  const recent = transactions.slice(0, 6);
-
-  const [int, frac] = formatNumber(balance).split(',');
-  const budgetLeft = monthlyBudget - month.expense;
-  const daysLeft = daysInMonth(now) - now.getDate() + 1;
+  const month = useMemo(() => monthTotals(transactions, new Date()), [transactions]);
+  const week = useMemo(() => {
+    const inWeek = transactions.filter((t) => inPeriod(t, 'week'));
+    const income = inWeek.filter((t) => t.type === 'income').reduce((s, t) => s + t.amount, 0);
+    const top = byCategoryWhere(inWeek, categories, 'expense', () => true)[0];
+    return { income, top };
+  }, [transactions, categories]);
+  const list = useMemo(() => transactions.filter((t) => inPeriod(t, period)).slice(0, 8), [transactions, period]);
+  const savings = month.income ? Math.max(0, month.net / month.income) : 0;
 
   return (
-    <Screen>
-      <View style={styles.header}>
+    <SheetScreen
+      left={
         <View>
-          <T muted>{greeting()}</T>
-          <T v="h1">{monthTitle(now)}</T>
+          <T v="h2" color={c.headerText}>
+            Привет{name ? `, ${name}` : ''}!
+          </T>
+          <T v="sub" color={c.headerText}>
+            {greeting()}
+          </T>
         </View>
-        <Tap onPress={() => router.push('/(tabs)/stats')} style={[styles.headerBtn, { backgroundColor: c.surface }]}>
-          <Ionicons name="stats-chart" size={20} color={c.text} />
-        </Tap>
+      }
+      right={<HeaderButton icon="add" label="Новая операция" onPress={() => router.push('/transaction/new')} />}
+      header={<BudgetSummary />}
+    >
+      <View style={[styles.hero, { backgroundColor: c.accent }]}>
+        <View style={styles.heroLeft}>
+          <Ring value={savings} size={76} stroke={3.5} color={c.blueDeep} track="#F1FFF3">
+            <T v="h3" color="#052224" style={{ fontFamily: font.semibold }}>
+              {Math.round(savings * 100)}%
+            </T>
+          </Ring>
+          <T v="caption" color="#052224" style={{ textAlign: 'center', marginTop: 6 }}>
+            Сбережения{'\n'}за месяц
+          </T>
+        </View>
+        <View style={styles.heroDivider} />
+        <View style={{ flex: 1, gap: 12 }}>
+          <View style={styles.heroStat}>
+            <Ionicons name="cash-outline" size={30} color="#052224" />
+            <View style={{ flex: 1 }}>
+              <T v="caption" color="#052224">
+                Доход за неделю
+              </T>
+              <T v="h3" color="#052224" style={{ fontFamily: font.semibold }} numberOfLines={1}>
+                {formatMoney(week.income, currency)}
+              </T>
+            </View>
+          </View>
+          <View style={styles.heroLine} />
+          <View style={styles.heroStat}>
+            <Ionicons name={(week.top?.category.icon ?? 'restaurant-outline') as any} size={28} color="#052224" />
+            <View style={{ flex: 1 }}>
+              <T v="caption" color="#052224" numberOfLines={1}>
+                {week.top ? `${week.top.category.name} за неделю` : 'Расходы за неделю'}
+              </T>
+              <T v="h3" color={c.blueDeep} style={{ fontFamily: font.semibold }} numberOfLines={1}>
+                {week.top ? '−' + formatMoney(week.top.total, currency) : formatMoney(0, currency)}
+              </T>
+            </View>
+          </View>
+        </View>
       </View>
 
-      <LinearGradient colors={[c.heroFrom, c.heroTo]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.hero}>
-        <View style={[styles.orb, { backgroundColor: '#ffffff14', top: -60, right: -40 }]} />
-        <View style={[styles.orb, { backgroundColor: '#C8F55A22', width: 140, height: 140, bottom: -70, left: -30 }]} />
-        <T v="label" color={c.heroMuted}>
-          Общий баланс
-        </T>
-        <View style={styles.balanceRow}>
-          <T v="display" color={c.heroText}>
-            {int}
-          </T>
-          <T v="h2" color={c.heroMuted} style={{ marginBottom: 6 }}>
-            {frac ? `,${frac} ` : ' '}
-            {currencySymbol(currency)}
-          </T>
-        </View>
-        <View style={styles.heroStats}>
-          <View style={styles.heroStat}>
-            <View style={[styles.heroIcon, { backgroundColor: '#ffffff1f' }]}>
-              <Ionicons name="arrow-down" size={14} color="#fff" />
-            </View>
-            <View>
-              <T v="caption" color={c.heroMuted}>
-                Доходы
-              </T>
-              <T v="h3" color={c.heroText}>
-                {formatMoney(month.income, currency)}
-              </T>
-            </View>
-          </View>
-          <View style={styles.heroStat}>
-            <View style={[styles.heroIcon, { backgroundColor: '#ffffff1f' }]}>
-              <Ionicons name="arrow-up" size={14} color="#fff" />
-            </View>
-            <View>
-              <T v="caption" color={c.heroMuted}>
-                Расходы
-              </T>
-              <T v="h3" color={c.heroText}>
-                {formatMoney(month.expense, currency)}
-              </T>
-            </View>
-          </View>
-        </View>
-      </LinearGradient>
+      <Segmented
+        style={{ marginTop: 24 }}
+        value={period}
+        onChange={setPeriod}
+        options={[
+          { key: 'day', label: 'День' },
+          { key: 'week', label: 'Неделя' },
+          { key: 'month', label: 'Месяц' },
+        ]}
+      />
 
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        style={{ marginHorizontal: -20, marginTop: 14 }}
-        contentContainerStyle={{ paddingHorizontal: 20, gap: 10 }}
-      >
-        {accounts.map((a) => (
-          <Tap key={a.id} onPress={() => router.push('/accounts')} style={[styles.account, { backgroundColor: c.surface }]}>
-            <IconBubble icon={a.icon} color={a.color} size={34} />
-            <View>
-              <T v="caption" muted>
-                {a.name}
-              </T>
-              <T v="h3">{formatMoney(accountBalance(a, transactions), currency)}</T>
-            </View>
-          </Tap>
-        ))}
-        <Tap onPress={() => router.push('/accounts')} style={[styles.account, styles.accountAdd, { borderColor: c.border }]}>
-          <Ionicons name="add" size={20} color={c.textMuted} />
-        </Tap>
-      </ScrollView>
-
-      {monthlyBudget > 0 ? (
-        <Card style={{ marginTop: 14 }}>
-          <View style={styles.rowBetween}>
-            <T v="h3">Бюджет на месяц</T>
-            <T v="label" muted>
-              {formatMoney(month.expense, currency)} / {formatMoney(monthlyBudget, currency)}
-            </T>
-          </View>
-          <View style={{ marginVertical: 12 }}>
-            <Progress
-              value={month.expense / monthlyBudget}
-              color={budgetLeft < 0 ? c.expense : month.expense / monthlyBudget > 0.8 ? '#FFB547' : c.accent}
-              track={c.surfaceAlt}
-            />
-          </View>
-          <T v="caption" muted>
-            {budgetLeft >= 0
-              ? `Осталось ${formatMoney(budgetLeft, currency)} · ≈ ${formatMoney(Math.floor(budgetLeft / daysLeft), currency)} в день`
-              : `Превышение на ${formatMoney(-budgetLeft, currency)}`}
-          </T>
-        </Card>
-      ) : null}
-
-      {top.length > 0 ? (
+      {list.length ? (
         <>
-          <SectionHeader title="Куда уходят деньги" action="Подробнее" onAction={() => router.push('/(tabs)/stats')} />
-          <View style={styles.grid}>
-            {top.map((s) => (
-              <Card key={s.category.id} style={styles.tile}>
-                <IconBubble icon={s.category.icon} color={s.category.color} size={38} />
-                <T v="caption" muted style={{ marginTop: 14 }} numberOfLines={1}>
-                  {s.category.name}
-                </T>
-                <T v="h3">{formatMoney(s.total, currency)}</T>
-                <View style={{ marginTop: 10 }}>
-                  <Progress value={s.share} color={s.category.color} track={c.surfaceAlt} />
-                </View>
-              </Card>
+          <View style={{ marginTop: 18, gap: 6 }}>
+            {list.map((t) => (
+              <TransactionRow key={t.id} tx={t} />
             ))}
           </View>
+          <SectionHeader title="" action="Все операции →" onAction={() => router.push('/(tabs)/history')} />
         </>
-      ) : null}
-
-      <SectionHeader
-        title="Последние операции"
-        action={recent.length ? 'Все' : undefined}
-        onAction={() => router.push('/(tabs)/history')}
-      />
-      {recent.length ? (
-        <GroupedTransactions items={recent} />
+      ) : transactions.length ? (
+        <Empty icon="calendar-outline" title="Тишина" text="За этот период операций нет." />
       ) : (
-        <Card>
-          <Empty icon="wallet-outline" title="Пока пусто" text="Добавьте первую операцию кнопкой «+» или загрузите демо-данные, чтобы осмотреться.">
-            <View style={{ flexDirection: 'row', gap: 10, marginTop: 10 }}>
-              <Button title="Добавить" icon="add" onPress={() => router.push('/transaction/new')} />
-              <Button title="Демо" kind="ghost" icon="sparkles" onPress={loadDemo} style={{ backgroundColor: c.surfaceAlt }} />
-            </View>
-          </Empty>
-        </Card>
+        <Empty icon="wallet-outline" title="Пока пусто" text="Добавьте первую операцию или загрузите демо-данные, чтобы осмотреться.">
+          <View style={{ flexDirection: 'row', gap: 10, marginTop: 10 }}>
+            <Button title="Добавить" icon="add" onPress={() => router.push('/transaction/new')} />
+            <Button title="Демо" kind="ghost" icon="sparkles" onPress={loadDemo} />
+          </View>
+        </Empty>
       )}
-    </Screen>
+    </SheetScreen>
   );
 }
 
 const styles = StyleSheet.create({
-  header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 18 },
-  headerBtn: { width: 46, height: 46, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
-  hero: { borderRadius: radius.xl, padding: 24, overflow: 'hidden' },
-  orb: { position: 'absolute', width: 200, height: 200, borderRadius: 100 },
-  balanceRow: { flexDirection: 'row', alignItems: 'flex-end', marginTop: 6 },
-  heroStats: { flexDirection: 'row', gap: 12, marginTop: 26 },
-  heroStat: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10 },
-  heroIcon: { width: 30, height: 30, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
-  account: { flexDirection: 'row', alignItems: 'center', gap: 10, borderRadius: 18, paddingVertical: 12, paddingLeft: 12, paddingRight: 18 },
-  accountAdd: { borderWidth: 1, borderStyle: 'dashed', paddingRight: 12, width: 58, justifyContent: 'center' },
-  rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
-  tile: { flexBasis: '47%', flexGrow: 1, padding: 16 },
+  hero: { borderRadius: radius.lg, padding: 22, flexDirection: 'row', alignItems: 'center', overflow: 'hidden' },
+  heroLeft: { alignItems: 'center', width: 96 },
+  heroDivider: { width: 2, alignSelf: 'stretch', backgroundColor: '#F1FFF3', marginHorizontal: 16, borderRadius: 1 },
+  heroStat: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  heroLine: { height: 2, backgroundColor: '#F1FFF3', borderRadius: 1 },
 });

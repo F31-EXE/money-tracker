@@ -1,31 +1,31 @@
 import type { Account, Category, Transaction } from './types';
 
 export const defaultCategories: Category[] = [
-  { id: 'food', name: 'Продукты', icon: 'cart', color: '#FFB547', type: 'expense' },
-  { id: 'cafe', name: 'Кафе', icon: 'cafe', color: '#FF7A59', type: 'expense' },
-  { id: 'transport', name: 'Транспорт', icon: 'bus', color: '#4FC3F7', type: 'expense' },
-  { id: 'home', name: 'Жильё', icon: 'home', color: '#9C8CFF', type: 'expense' },
-  { id: 'shopping', name: 'Покупки', icon: 'bag-handle', color: '#FF6FB1', type: 'expense' },
-  { id: 'health', name: 'Здоровье', icon: 'fitness', color: '#5BE3A4', type: 'expense' },
-  { id: 'fun', name: 'Развлечения', icon: 'game-controller', color: '#C8F55A', type: 'expense' },
-  { id: 'subs', name: 'Подписки', icon: 'repeat', color: '#7DD3FC', type: 'expense' },
-  { id: 'travel', name: 'Путешествия', icon: 'airplane', color: '#F59E0B', type: 'expense' },
-  { id: 'other-exp', name: 'Другое', icon: 'ellipsis-horizontal', color: '#9A9AAE', type: 'expense' },
-  { id: 'salary', name: 'Зарплата', icon: 'briefcase', color: '#5BE3A4', type: 'income' },
-  { id: 'freelance', name: 'Фриланс', icon: 'laptop', color: '#7B6CFF', type: 'income' },
+  { id: 'food', name: 'Продукты', icon: 'cart', color: '#3299FF', type: 'expense' },
+  { id: 'cafe', name: 'Кафе', icon: 'cafe', color: '#FF8A65', type: 'expense' },
+  { id: 'transport', name: 'Транспорт', icon: 'bus', color: '#6DB6FE', type: 'expense' },
+  { id: 'home', name: 'Жильё', icon: 'home', color: '#0068FF', type: 'expense' },
+  { id: 'shopping', name: 'Покупки', icon: 'bag-handle', color: '#7C6CFF', type: 'expense' },
+  { id: 'health', name: 'Здоровье', icon: 'fitness', color: '#00D09E', type: 'expense' },
+  { id: 'fun', name: 'Развлечения', icon: 'game-controller', color: '#FFB547', type: 'expense' },
+  { id: 'subs', name: 'Подписки', icon: 'repeat', color: '#26C6DA', type: 'expense' },
+  { id: 'travel', name: 'Путешествия', icon: 'airplane', color: '#0E8F8F', type: 'expense' },
+  { id: 'other-exp', name: 'Другое', icon: 'ellipsis-horizontal', color: '#8FA3A3', type: 'expense' },
+  { id: 'salary', name: 'Зарплата', icon: 'briefcase', color: '#00D09E', type: 'income' },
+  { id: 'freelance', name: 'Фриланс', icon: 'laptop', color: '#3299FF', type: 'income' },
   { id: 'gift', name: 'Подарки', icon: 'gift', color: '#FF6FB1', type: 'income' },
-  { id: 'invest', name: 'Инвестиции', icon: 'trending-up', color: '#C8F55A', type: 'income' },
-  { id: 'other-inc', name: 'Другое', icon: 'ellipsis-horizontal', color: '#9A9AAE', type: 'income' },
+  { id: 'invest', name: 'Инвестиции', icon: 'trending-up', color: '#00A67E', type: 'income' },
+  { id: 'other-inc', name: 'Другое', icon: 'ellipsis-horizontal', color: '#8FA3A3', type: 'income' },
 ];
 
 export const defaultAccounts: Account[] = [
-  { id: 'card', name: 'Карта', icon: 'card', color: '#7B6CFF', initialBalance: 0 },
-  { id: 'cash', name: 'Наличные', icon: 'cash', color: '#5BE3A4', initialBalance: 0 },
+  { id: 'card', name: 'Карта', icon: 'card', color: '#3299FF', initialBalance: 0 },
+  { id: 'cash', name: 'Наличные', icon: 'cash', color: '#00D09E', initialBalance: 0 },
 ];
 
 export const categoryColors = [
-  '#FFB547', '#FF7A59', '#FF6FB1', '#9C8CFF', '#7B6CFF', '#4FC3F7',
-  '#7DD3FC', '#5BE3A4', '#C8F55A', '#F59E0B', '#E5484D', '#9A9AAE',
+  '#6DB6FE', '#3299FF', '#0068FF', '#00D09E', '#00A67E', '#0E8F8F',
+  '#26C6DA', '#7C6CFF', '#FF6FB1', '#FF8A65', '#FFB547', '#8FA3A3',
 ];
 
 export const categoryIcons = [

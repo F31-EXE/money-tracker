@@ -1,165 +1,111 @@
+import { Ionicons } from '@expo/vector-icons';
+import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { Bars, Donut } from '@/components/charts';
-import { MonthSwitcher } from '@/components/MonthSwitcher';
-import { Card, Empty, IconBubble, Progress, Screen, SectionHeader, Segmented, T } from '@/components/ui';
-import { daysInMonth, monthShort, sameMonth, startOfMonth } from '@/lib/dates';
-import { currencySymbol, formatCompact, formatMoney, plural } from '@/lib/format';
-import { byCategory, dailyExpenses, monthTotals, monthlySeries } from '@/lib/stats';
-import { useStore, type TxType } from '@/store';
-import { useTheme } from '@/theme';
+import { BudgetSummary } from '@/components/BudgetSummary';
+import { Donut, IncomeExpenseChart } from '@/components/charts';
+import { Card, Empty, HeaderButton, IconBubble, Progress, SectionHeader, Segmented, SheetScreen, T } from '@/components/ui';
+import { formatMoney, plural } from '@/lib/format';
+import { buckets, periodOptions, rangeLabel, type Period } from '@/lib/period';
+import { byCategoryWhere } from '@/lib/stats';
+import { useStore } from '@/store';
+import { font, useTheme } from '@/theme';
 
 export default function Stats() {
-  const { c } = useTheme();
+  const { c, mode } = useTheme();
   const transactions = useStore((s) => s.transactions);
   const categories = useStore((s) => s.categories);
   const currency = useStore((s) => s.settings.currency);
-  const [month, setMonth] = useState(() => startOfMonth(new Date()));
-  const [type, setType] = useState<TxType>('expense');
+  const [period, setPeriod] = useState<Period>('day');
 
-  const slices = useMemo(() => byCategory(transactions, categories, month, type), [transactions, categories, month, type]);
-  const totals = useMemo(() => monthTotals(transactions, month), [transactions, month]);
-  const prev = useMemo(() => monthTotals(transactions, new Date(month.getFullYear(), month.getMonth() - 1, 1)), [transactions, month]);
-  const series = useMemo(() => monthlySeries(transactions, month, 6), [transactions, month]);
-  const days = daysInMonth(month);
-  const daily = useMemo(() => dailyExpenses(transactions, month, days), [transactions, month, days]);
-
-  const total = type === 'expense' ? totals.expense : totals.income;
-  const prevTotal = type === 'expense' ? prev.expense : prev.income;
-  const delta = prevTotal ? (total - prevTotal) / prevTotal : 0;
-  const isCurrent = sameMonth(month, new Date());
-  const elapsedDays = isCurrent ? new Date().getDate() : days;
-  const avgDaily = totals.expense / Math.max(1, elapsedDays);
-  const savingsRate = totals.income ? totals.net / totals.income : 0;
-  // Bad direction: spending up, or income down.
-  const deltaBad = type === 'expense' ? delta > 0 : delta < 0;
+  const data = useMemo(() => buckets(transactions, period), [transactions, period]);
+  const from = data[0].from;
+  const income = data.reduce((s, b) => s + b.income, 0);
+  const expense = data.reduce((s, b) => s + b.expense, 0);
+  const slices = useMemo(
+    () => byCategoryWhere(transactions, categories, 'expense', (d) => d >= from),
+    [transactions, categories, from],
+  );
+  const blue = mode === 'light' ? c.blueDeep : c.blue;
 
   return (
-    <Screen>
-      <T v="h1" style={{ marginBottom: 16 }}>
-        Аналитика
-      </T>
-      <MonthSwitcher value={month} onChange={setMonth} />
-      <Segmented
-        style={{ marginTop: 12 }}
-        value={type}
-        onChange={setType}
-        options={[
-          { key: 'expense', label: 'Расходы' },
-          { key: 'income', label: 'Доходы' },
-        ]}
-      />
+    <SheetScreen
+      title="Аналитика"
+      right={<HeaderButton icon="add" label="Новая операция" onPress={() => router.push('/transaction/new')} />}
+      header={<BudgetSummary />}
+    >
+      <Segmented value={period} onChange={setPeriod} options={periodOptions} />
 
-      <Card style={{ marginTop: 16, alignItems: 'center', paddingVertical: 28 }}>
-        <Donut data={slices.map((s) => ({ value: s.total, color: s.category.color }))} size={220} stroke={24}>
-          <T v="caption" muted>
-            {type === 'expense' ? 'Потрачено' : 'Получено'}
-          </T>
-          <T v="h1" style={{ fontSize: 24 }}>
-            {formatMoney(total, currency)}
-          </T>
-          {prevTotal ? (
-            <View style={[styles.pill, { backgroundColor: (deltaBad ? c.expense : c.income) + '22' }]}>
-              <T v="caption" color={deltaBad ? c.expense : c.income}>
-                {delta > 0 ? '▲' : '▼'} {Math.abs(Math.round(delta * 100))}% к прошлому
-              </T>
-            </View>
-          ) : null}
-        </Donut>
+      <Card style={{ marginTop: 20 }}>
+        <View style={styles.cardHead}>
+          <T v="h3">Доходы и расходы</T>
+          <View style={{ flexDirection: 'row', gap: 12 }}>
+            <Legend color={c.accent} label="Доход" />
+            <Legend color={blue} label="Расход" />
+          </View>
+        </View>
+        <IncomeExpenseChart data={data} />
       </Card>
 
+      <View style={styles.kpis}>
+        <Kpi icon="arrow-up-outline" color={c.income} label="Доходы" value={formatMoney(income, currency)} />
+        <Kpi icon="arrow-down-outline" color={blue} label="Расходы" value={formatMoney(expense, currency)} valueColor={blue} />
+      </View>
+      <T v="caption" faint style={{ textAlign: 'center', marginTop: 4 }}>
+        {rangeLabel[period]}
+      </T>
+
+      <SectionHeader title="Куда ушли деньги" />
       {slices.length ? (
-        <Card style={{ marginTop: 12, paddingVertical: 8 }}>
-          {slices.map((s) => (
-            <View key={s.category.id} style={styles.catRow}>
-              <IconBubble icon={s.category.icon} color={s.category.color} size={40} />
-              <View style={{ flex: 1, gap: 6 }}>
-                <View style={styles.between}>
-                  <T v="h3">{s.category.name}</T>
-                  <T v="h3">{formatMoney(s.total, currency)}</T>
-                </View>
-                <Progress value={s.share} color={s.category.color} track={c.surfaceAlt} />
-                <View style={styles.between}>
+        <>
+          <View style={{ alignItems: 'center', marginBottom: 18 }}>
+            <Donut data={slices.map((s) => ({ value: s.total, color: s.category.color }))} size={190} stroke={20}>
+              <T v="caption" muted>
+                Потрачено
+              </T>
+              <T v="h3" style={{ fontFamily: font.semibold, fontSize: 17 }}>
+                {formatMoney(expense, currency)}
+              </T>
+            </Donut>
+          </View>
+          <View style={{ gap: 14 }}>
+            {slices.slice(0, 6).map((s) => (
+              <View key={s.category.id} style={styles.catRow}>
+                <IconBubble icon={s.category.icon} color={s.category.color} size={44} />
+                <View style={{ flex: 1, gap: 6 }}>
+                  <View style={styles.between}>
+                    <T v="h3">{s.category.name}</T>
+                    <T v="h3" color={blue}>
+                      {formatMoney(s.total, currency)}
+                    </T>
+                  </View>
+                  <Progress value={s.share} color={s.category.color} track={c.surface} />
                   <T v="caption" faint>
-                    {s.count} {plural(s.count, ['операция', 'операции', 'операций'])}
-                  </T>
-                  <T v="caption" muted>
-                    {Math.round(s.share * 100)}%
+                    {Math.round(s.share * 100)}% · {s.count} {plural(s.count, ['операция', 'операции', 'операций'])}
                   </T>
                 </View>
               </View>
-            </View>
-          ))}
-        </Card>
+            ))}
+          </View>
+        </>
       ) : (
-        <Card style={{ marginTop: 12 }}>
-          <Empty icon="pie-chart-outline" title="Нет данных" text="За этот месяц нет операций выбранного типа." />
-        </Card>
+        <Empty icon="pie-chart-outline" title="Нет расходов" text="За выбранный период расходов не было." />
       )}
+    </SheetScreen>
+  );
+}
 
-      <View style={styles.kpis}>
-        <Card style={styles.kpi}>
-          <T v="caption" muted>
-            В среднем в день
-          </T>
-          <T v="h3">{formatMoney(Math.round(avgDaily), currency)}</T>
-        </Card>
-        <Card style={styles.kpi}>
-          <T v="caption" muted>
-            Сбережения
-          </T>
-          <T v="h3" color={savingsRate >= 0 ? c.income : c.expense}>
-            {totals.income ? `${Math.round(savingsRate * 100)}%` : '—'}
-          </T>
-        </Card>
-        <Card style={styles.kpi}>
-          <T v="caption" muted>
-            Итог месяца
-          </T>
-          <T v="h3" color={totals.net >= 0 ? c.income : c.expense}>
-            {formatCompact(totals.net)} {currencySymbol(currency)}
-          </T>
-        </Card>
+function Kpi({ icon, color, label, value, valueColor }: { icon: string; color: string; label: string; value: string; valueColor?: string }) {
+  return (
+    <View style={styles.kpi}>
+      <View style={[styles.kpiIcon, { borderColor: color }]}>
+        <Ionicons name={icon as any} size={18} color={color} style={{ transform: [{ rotate: icon.startsWith('arrow-up') ? '45deg' : '-45deg' }] }} />
       </View>
-
-      <SectionHeader title="Расходы по дням" />
-      <Card>
-        <Bars
-          values={daily}
-          color={c.accent}
-          height={120}
-          highlight={isCurrent ? new Date().getDate() - 1 : undefined}
-        />
-        <View style={[styles.between, { marginTop: 8 }]}>
-          <T v="caption" faint>
-            1
-          </T>
-          <T v="caption" faint>
-            {Math.ceil(days / 2)}
-          </T>
-          <T v="caption" faint>
-            {days}
-          </T>
-        </View>
-      </Card>
-
-      <SectionHeader title="Полгода" />
-      <Card>
-        <View style={[styles.legend]}>
-          <Legend color={c.income} label="Доходы" />
-          <Legend color={c.heroFrom} label="Расходы" />
-        </View>
-        <Bars
-          values={series.map((s) => s.expense)}
-          secondary={series.map((s) => s.income)}
-          color={c.heroFrom}
-          secondaryColor={c.income}
-          labels={series.map((s) => monthShort(s.month))}
-          highlight={series.length - 1}
-          height={140}
-        />
-      </Card>
-    </Screen>
+      <T v="h3">{label}</T>
+      <T v="h2" color={valueColor} numberOfLines={1} adjustsFontSizeToFit>
+        {value}
+      </T>
+    </View>
   );
 }
 
@@ -175,10 +121,10 @@ function Legend({ color, label }: { color: string; label: string }) {
 }
 
 const styles = StyleSheet.create({
-  pill: { marginTop: 8, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 10 },
-  catRow: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 12 },
+  cardHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 18 },
+  kpis: { flexDirection: 'row', marginTop: 22 },
+  kpi: { flex: 1, alignItems: 'center', gap: 4 },
+  kpiIcon: { width: 30, height: 30, borderRadius: 8, borderWidth: 2, alignItems: 'center', justifyContent: 'center', marginBottom: 4 },
+  catRow: { flexDirection: 'row', alignItems: 'center', gap: 14 },
   between: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  kpis: { flexDirection: 'row', gap: 10, marginTop: 12 },
-  kpi: { flex: 1, padding: 14, gap: 6 },
-  legend: { flexDirection: 'row', gap: 16, marginBottom: 14 },
 });

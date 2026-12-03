@@ -1,4 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
+import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { ModalScreen } from '@/components/ModalScreen';
@@ -10,13 +11,18 @@ import { font, useTheme } from '@/theme';
 
 type Draft = Omit<Category, 'id'> & { id?: string };
 
-export default function Categories() {
+export default function ManageCategories() {
   const { c } = useTheme();
   const categories = useStore((s) => s.categories);
   const saveCategory = useStore((s) => s.saveCategory);
   const deleteCategory = useStore((s) => s.deleteCategory);
-  const [type, setType] = useState<TxType>('expense');
-  const [draft, setDraft] = useState<Draft | null>(null);
+  const params = useLocalSearchParams<{ type?: TxType; edit?: string }>();
+  const [type, setType] = useState<TxType>(params.type === 'income' ? 'income' : 'expense');
+  // Opened from a category's screen: start editing it right away.
+  const [draft, setDraft] = useState<Draft | null>(() => {
+    const cat = params.edit ? categories.find((x) => x.id === params.edit) : undefined;
+    return cat ? { ...cat } : null;
+  });
 
   const list = categories.filter((x) => x.type === type);
   const isFallback = (id?: string) => id === 'other-exp' || id === 'other-inc';
@@ -38,9 +44,9 @@ export default function Categories() {
       {draft ? (
         <Card style={{ marginTop: 16, gap: 16 }}>
           <View style={styles.previewRow}>
-            <IconBubble icon={draft.icon} color={draft.color} size={52} solid />
+            <IconBubble icon={draft.icon} color={draft.color} size={52} />
             <TextInput
-              autoFocus
+              autoFocus={!draft.id}
               value={draft.name}
               onChangeText={(name) => setDraft({ ...draft, name })}
               placeholder="Название"
@@ -115,6 +121,7 @@ export default function Categories() {
           <Tap
             key={cat.id}
             onPress={() => setDraft({ ...cat })}
+            containerStyle={styles.tileBox}
             style={[styles.tile, { backgroundColor: c.surface, borderColor: draft?.id === cat.id ? cat.color : 'transparent' }]}
           >
             <IconBubble icon={cat.icon} color={cat.color} size={40} />
@@ -136,5 +143,6 @@ const styles = StyleSheet.create({
   icons: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   iconCell: { width: 44, height: 44, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 16 },
-  tile: { width: '31%', flexGrow: 1, alignItems: 'center', gap: 8, paddingVertical: 16, paddingHorizontal: 8, borderRadius: 20, borderWidth: 1.5 },
+  tileBox: { width: '31%' },
+  tile: { alignItems: 'center', gap: 8, paddingVertical: 16, paddingHorizontal: 8, borderRadius: 20, borderWidth: 1.5 },
 });

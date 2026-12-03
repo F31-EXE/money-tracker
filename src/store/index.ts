@@ -1,5 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { useEffect, useState } from 'react';
+import { useSyncExternalStore } from 'react';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import { defaultAccounts, defaultCategories, demoTransactions, makeId } from './defaults';
@@ -30,7 +30,7 @@ const initial: State = {
   transactions: [],
   categories: defaultCategories,
   accounts: defaultAccounts,
-  settings: { currency: 'RUB', theme: 'system', monthlyBudget: 0 },
+  settings: { currency: 'RUB', theme: 'system', monthlyBudget: 0, name: '' },
 };
 
 const sortByDate = (list: Transaction[]) =>
@@ -89,19 +89,29 @@ export const useStore = create<State & Actions>()(
     }),
     {
       name: 'moneta-store',
-      version: 1,
+      version: 2,
       storage: createJSONStorage(() => AsyncStorage),
+      migrate: (persisted, version) => {
+        const s = persisted as State;
+        if (version < 2) {
+          // v2 redesign: built-in categories/accounts adopt the new palette.
+          const recolor = <T extends { id: string; color: string }>(list: T[], defs: T[]) =>
+            list.map((x) => ({ ...x, color: defs.find((d) => d.id === x.id)?.color ?? x.color }));
+          s.categories = recolor(s.categories, defaultCategories);
+          s.accounts = recolor(s.accounts, defaultAccounts);
+          s.settings = { ...initial.settings, ...s.settings };
+        }
+        return s;
+      },
     },
   ),
 );
 
 /** Persisted state loads asynchronously; render nothing data-dependent until it has. */
 export function useHydrated() {
-  const [hydrated, setHydrated] = useState(() => useStore.persist.hasHydrated());
-  useEffect(() => {
-    const unsub = useStore.persist.onFinishHydration(() => setHydrated(true));
-    setHydrated(useStore.persist.hasHydrated());
-    return unsub;
-  }, []);
-  return hydrated;
+  return useSyncExternalStore(
+    (cb) => useStore.persist.onFinishHydration(cb),
+    () => useStore.persist.hasHydrated(),
+    () => false,
+  );
 }

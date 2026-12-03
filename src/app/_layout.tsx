@@ -1,11 +1,12 @@
+import { Jost_400Regular, Jost_500Medium, Jost_600SemiBold } from '@expo-google-fonts/jost';
 import {
-  Manrope_400Regular,
-  Manrope_500Medium,
-  Manrope_600SemiBold,
-  Manrope_700Bold,
-  Manrope_800ExtraBold,
+  Montserrat_300Light,
+  Montserrat_400Regular,
+  Montserrat_500Medium,
+  Montserrat_600SemiBold,
+  Montserrat_700Bold,
   useFonts,
-} from '@expo-google-fonts/manrope';
+} from '@expo-google-fonts/montserrat';
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { View } from 'react-native';
@@ -15,16 +16,19 @@ import { useTheme } from '@/theme';
 
 export default function RootLayout() {
   const [fontsLoaded] = useFonts({
-    Manrope_400Regular,
-    Manrope_500Medium,
-    Manrope_600SemiBold,
-    Manrope_700Bold,
-    Manrope_800ExtraBold,
+    Montserrat_300Light,
+    Montserrat_400Regular,
+    Montserrat_500Medium,
+    Montserrat_600SemiBold,
+    Montserrat_700Bold,
+    Jost_400Regular,
+    Jost_500Medium,
+    Jost_600SemiBold,
   });
   const hydrated = useHydrated();
   const { c, mode } = useTheme();
 
-  if (!fontsLoaded || !hydrated) return <View style={{ flex: 1, backgroundColor: c.bg }} />;
+  if (!fontsLoaded || !hydrated) return <View style={{ flex: 1, backgroundColor: c.header }} />;
 
   const base = mode === 'dark' ? DarkTheme : DefaultTheme;
   const navTheme = {
@@ -36,12 +40,8 @@ export default function RootLayout() {
     <SafeAreaProvider>
       <ThemeProvider value={navTheme}>
         <StatusBar style={mode === 'dark' ? 'light' : 'dark'} />
-        <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: c.bg } }}>
+        <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: c.header }, animation: 'slide_from_right' }}>
           <Stack.Screen name="(tabs)" />
-          <Stack.Screen name="transaction/new" options={{ presentation: 'modal' }} />
-          <Stack.Screen name="transaction/[id]" options={{ presentation: 'modal' }} />
-          <Stack.Screen name="categories" options={{ presentation: 'modal' }} />
-          <Stack.Screen name="accounts" options={{ presentation: 'modal' }} />
         </Stack>
       </ThemeProvider>
     </SafeAreaProvider>

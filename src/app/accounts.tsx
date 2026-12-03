@@ -46,7 +46,7 @@ export default function Accounts() {
       {draft ? (
         <Card style={{ marginTop: 16, gap: 14 }}>
           <View style={styles.previewRow}>
-            <IconBubble icon={draft.icon} color={draft.color} size={52} solid />
+            <IconBubble icon={draft.icon} color={draft.color} size={52} />
             <TextInput
               value={draft.name}
               onChangeText={(name) => setDraft({ ...draft, name })}
@@ -78,7 +78,7 @@ export default function Accounts() {
                   setDraft({ ...draft, icon: ic });
                 }}
               >
-                <IconBubble icon={ic} color={draft.icon === ic ? draft.color : c.textFaint} size={44} />
+                <IconBubble icon={ic} color={draft.icon === ic ? draft.color : c.textFaint} size={44} soft={draft.icon !== ic} />
               </Pressable>
             ))}
           </View>

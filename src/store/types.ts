@@ -34,4 +34,6 @@ export type Settings = {
   theme: ThemePref;
   /** Monthly spending limit, 0 = disabled */
   monthlyBudget: number;
+  /** Shown in the greeting and on the profile */
+  name: string;
 };

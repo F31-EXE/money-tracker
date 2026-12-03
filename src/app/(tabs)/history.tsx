@@ -1,51 +1,100 @@
 import { Ionicons } from '@expo/vector-icons';
+import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
-import { MonthSwitcher } from '@/components/MonthSwitcher';
 import { GroupedTransactions } from '@/components/TransactionList';
-import { Card, Empty, Screen, Segmented, T } from '@/components/ui';
-import { sameMonth, startOfMonth } from '@/lib/dates';
-import { formatMoney, plural } from '@/lib/format';
-import { useStore } from '@/store';
-import { font, useTheme } from '@/theme';
+import { Button, Empty, HeaderButton, SheetScreen, T, Tap } from '@/components/ui';
+import { formatMoney } from '@/lib/format';
+import { totalBalance } from '@/lib/stats';
+import { useStore, type TxType } from '@/store';
+import { font, radius, useTheme } from '@/theme';
 
-type Filter = 'all' | 'expense' | 'income';
+const PAGE = 60;
 
 export default function History() {
-  const { c } = useTheme();
+  const { c, mode } = useTheme();
   const transactions = useStore((s) => s.transactions);
   const categories = useStore((s) => s.categories);
+  const accounts = useStore((s) => s.accounts);
   const currency = useStore((s) => s.settings.currency);
-  const [month, setMonth] = useState(() => startOfMonth(new Date()));
-  const [filter, setFilter] = useState<Filter>('all');
+  const [filter, setFilter] = useState<TxType | null>(null);
   const [query, setQuery] = useState('');
+  const [limit, setLimit] = useState(PAGE);
+
+  const income = useMemo(() => transactions.filter((t) => t.type === 'income').reduce((s, t) => s + t.amount, 0), [transactions]);
+  const expense = useMemo(() => transactions.filter((t) => t.type === 'expense').reduce((s, t) => s + t.amount, 0), [transactions]);
 
   const items = useMemo(() => {
     const q = query.trim().toLowerCase();
     return transactions.filter((t) => {
-      if (filter !== 'all' && t.type !== filter) return false;
-      if (q) {
-        // Search spans all months.
-        const cat = categories.find((x) => x.id === t.categoryId)?.name ?? '';
-        return t.note.toLowerCase().includes(q) || cat.toLowerCase().includes(q) || String(t.amount).includes(q);
-      }
-      return sameMonth(new Date(t.date), month);
+      if (filter && t.type !== filter) return false;
+      if (!q) return true;
+      const cat = categories.find((x) => x.id === t.categoryId)?.name ?? '';
+      return t.note.toLowerCase().includes(q) || cat.toLowerCase().includes(q) || String(t.amount).includes(q);
     });
-  }, [transactions, categories, filter, query, month]);
+  }, [transactions, categories, filter, query]);
 
-  const total = items.reduce((s, t) => s + (t.type === 'income' ? t.amount : -t.amount), 0);
+  const toggle = (t: TxType) => {
+    setFilter((f) => (f === t ? null : t));
+    setLimit(PAGE);
+  };
+  const blue = mode === 'light' ? c.blueDeep : c.blue;
+
+  const statCard = (type: TxType) => {
+    const active = filter === type;
+    const isIncome = type === 'income';
+    const fg = active ? '#FFFFFF' : c.text;
+    return (
+      <Tap
+        onPress={() => toggle(type)}
+        containerStyle={{ flex: 1 }}
+        style={[styles.stat, { backgroundColor: active ? (isIncome ? c.income : c.blueDeep) : c.bg }]}
+      >
+        <View style={[styles.statIcon, { borderColor: active ? '#FFFFFF' : isIncome ? c.income : blue }]}>
+          <Ionicons
+            name={isIncome ? 'arrow-up-outline' : 'arrow-down-outline'}
+            size={18}
+            color={active ? '#FFFFFF' : isIncome ? c.income : blue}
+            style={{ transform: [{ rotate: isIncome ? '45deg' : '-45deg' }] }}
+          />
+        </View>
+        <T v="h3" color={fg}>
+          {isIncome ? 'Доходы' : 'Расходы'}
+        </T>
+        <T v="h2" color={active ? '#FFFFFF' : isIncome ? c.text : blue} numberOfLines={1} adjustsFontSizeToFit>
+          {formatMoney(isIncome ? income : expense, currency)}
+        </T>
+      </Tap>
+    );
+  };
 
   return (
-    <Screen>
-      <T v="h1" style={{ marginBottom: 16 }}>
-        История
-      </T>
-
+    <SheetScreen
+      title="Операции"
+      right={<HeaderButton icon="add" label="Новая операция" onPress={() => router.push('/transaction/new')} />}
+      header={
+        <View style={{ marginTop: 24, gap: 12 }}>
+          <View style={[styles.balance, { backgroundColor: c.bg }]}>
+            <T v="h3">Общий баланс</T>
+            <T v="display" style={{ fontSize: 26 }}>
+              {formatMoney(totalBalance(transactions, accounts), currency)}
+            </T>
+          </View>
+          <View style={{ flexDirection: 'row', gap: 12 }}>
+            {statCard('income')}
+            {statCard('expense')}
+          </View>
+        </View>
+      }
+    >
       <View style={[styles.search, { backgroundColor: c.surface }]}>
-        <Ionicons name="search" size={18} color={c.textFaint} />
+        <Ionicons name="search" size={18} color={c.textMuted} />
         <TextInput
           value={query}
-          onChangeText={setQuery}
+          onChangeText={(v) => {
+            setQuery(v);
+            setLimit(PAGE);
+          }}
           placeholder="Поиск по заметкам и категориям"
           placeholderTextColor={c.textFaint}
           style={[styles.input, { color: c.text }]}
@@ -57,49 +106,30 @@ export default function History() {
         ) : null}
       </View>
 
-      {!query ? (
-        <View style={{ marginTop: 12 }}>
-          <MonthSwitcher value={month} onChange={setMonth} />
-        </View>
-      ) : null}
-
-      <Segmented
-        style={{ marginTop: 12 }}
-        value={filter}
-        onChange={setFilter}
-        options={[
-          { key: 'all', label: 'Все' },
-          { key: 'expense', label: 'Расходы' },
-          { key: 'income', label: 'Доходы' },
-        ]}
-      />
-
-      <View style={styles.summary}>
-        <T v="label" muted>
-          {items.length} {plural(items.length, ['операция', 'операции', 'операций'])}
-        </T>
-        <T v="label" color={total >= 0 ? c.income : c.expense}>
-          {formatMoney(total, currency, { sign: true })}
-        </T>
-      </View>
-
-      {items.length ? (
-        <GroupedTransactions items={items} />
-      ) : (
-        <Card>
+      <View style={{ marginTop: 22 }}>
+        {items.length ? (
+          <>
+            <GroupedTransactions items={items.slice(0, limit)} by="month" />
+            {items.length > limit ? (
+              <Button title="Показать ещё" kind="ghost" onPress={() => setLimit((l) => l + PAGE)} style={{ marginTop: 18 }} />
+            ) : null}
+          </>
+        ) : (
           <Empty
-            icon={query ? 'search' : 'calendar-outline'}
+            icon={query ? 'search' : 'swap-horizontal-outline'}
             title={query ? 'Ничего не найдено' : 'Нет операций'}
-            text={query ? 'Попробуйте другой запрос.' : 'В этом месяце пока ничего не записано.'}
+            text={query ? 'Попробуйте другой запрос.' : 'Добавьте первую операцию кнопкой «+».'}
           />
-        </Card>
-      )}
-    </Screen>
+        )}
+      </View>
+    </SheetScreen>
   );
 }
 
 const styles = StyleSheet.create({
-  search: { flexDirection: 'row', alignItems: 'center', gap: 10, borderRadius: 16, paddingHorizontal: 16, height: 50 },
-  input: { flex: 1, fontFamily: font.medium, fontSize: 15, height: '100%', outlineStyle: 'none' } as any,
-  summary: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 20, marginBottom: 12, paddingHorizontal: 4 },
+  balance: { borderRadius: 15, paddingVertical: 14, alignItems: 'center', gap: 2 },
+  stat: { borderRadius: 15, paddingVertical: 14, paddingHorizontal: 10, alignItems: 'center', gap: 2 },
+  statIcon: { width: 26, height: 26, borderRadius: 7, borderWidth: 2, alignItems: 'center', justifyContent: 'center', marginBottom: 4 },
+  search: { flexDirection: 'row', alignItems: 'center', gap: 10, borderRadius: radius.md, paddingHorizontal: 18, height: 46 },
+  input: { flex: 1, fontFamily: font.regular, fontSize: 14, height: '100%', outlineStyle: 'none' } as any,
 });

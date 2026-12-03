@@ -32,9 +32,18 @@ export function byCategory(
   month: Date,
   type: 'expense' | 'income',
 ): CategorySlice[] {
+  return byCategoryWhere(transactions, categories, type, (d) => sameMonth(d, month));
+}
+
+export function byCategoryWhere(
+  transactions: Transaction[],
+  categories: Category[],
+  type: 'expense' | 'income',
+  match: (date: Date) => boolean,
+): CategorySlice[] {
   const map = new Map<string, { total: number; count: number }>();
   for (const t of transactions) {
-    if (t.type !== type || !sameMonth(new Date(t.date), month)) continue;
+    if (t.type !== type || !match(new Date(t.date))) continue;
     const e = map.get(t.categoryId) ?? { total: 0, count: 0 };
     e.total += t.amount;
     e.count += 1;

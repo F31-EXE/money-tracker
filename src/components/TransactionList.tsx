@@ -1,78 +1,100 @@
+import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { useMemo } from 'react';
-import { StyleSheet, View } from 'react-native';
-import { dayKey, dayTitle, timeLabel } from '@/lib/dates';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { dayKey, dayTitle, monthTitle, timeLabel } from '@/lib/dates';
 import { formatMoney } from '@/lib/format';
 import { signed } from '@/lib/stats';
 import { useStore, type Transaction } from '@/store';
-import { radius, useTheme } from '@/theme';
-import { IconBubble, T, Tap } from './ui';
+import { font, useTheme } from '@/theme';
+import { IconBubble, T, Tap, VDivider } from './ui';
+
+const MONTHS_GEN = ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'];
 
 export function TransactionRow({ tx }: { tx: Transaction }) {
-  const { c } = useTheme();
+  const { c, mode } = useTheme();
   const category = useStore((s) => s.categories.find((x) => x.id === tx.categoryId));
   const account = useStore((s) => s.accounts.find((x) => x.id === tx.accountId));
   const currency = useStore((s) => s.settings.currency);
   const income = tx.type === 'income';
+  const d = new Date(tx.date);
+  const blue = mode === 'light' ? c.blueDeep : c.blue;
   return (
     <Tap
       scale={0.98}
       onPress={() => router.push({ pathname: '/transaction/[id]', params: { id: tx.id } })}
       style={styles.row}
     >
-      <IconBubble icon={category?.icon ?? 'help'} color={category?.color ?? c.textMuted} />
-      <View style={{ flex: 1, gap: 2 }}>
+      <IconBubble icon={category?.icon ?? 'help'} color={category?.color ?? c.blue} />
+      <View style={{ flex: 1.3, gap: 2 }}>
         <T v="h3" numberOfLines={1}>
-          {tx.note || category?.name || 'Без категории'}
+          {category?.name ?? 'Без категории'}
         </T>
-        <T v="caption" muted numberOfLines={1}>
-          {[tx.note ? category?.name : null, account?.name, timeLabel(new Date(tx.date))].filter(Boolean).join(' · ')}
+        <T v="caption" color={blue} numberOfLines={1} style={{ fontFamily: font.semibold }}>
+          {timeLabel(d)} · {d.getDate()} {MONTHS_GEN[d.getMonth()]}
         </T>
       </View>
-      <T v="h3" color={income ? c.income : c.text}>
-        {formatMoney(signed(tx), currency, { sign: true })}
+      <VDivider color={c.accent} />
+      <T v="caption" muted numberOfLines={2} style={styles.middle}>
+        {tx.note || account?.name || ''}
+      </T>
+      <VDivider color={c.accent} />
+      <T v="h3" color={income ? c.text : blue} numberOfLines={1} style={styles.amount}>
+        {formatMoney(signed(tx), currency, { sign: income })}
       </T>
     </Tap>
   );
 }
 
-/** Transactions grouped by day with a per-day total in each header. */
-export function GroupedTransactions({ items }: { items: Transaction[] }) {
+type Group = { key: string; title: string; items: Transaction[]; total: number };
+
+/** Transactions grouped by day or month, kit-style headers with an optional action icon. */
+export function GroupedTransactions({
+  items,
+  by = 'day',
+  onHeaderAction,
+}: {
+  items: Transaction[];
+  by?: 'day' | 'month';
+  onHeaderAction?: () => void;
+}) {
   const { c } = useTheme();
   const currency = useStore((s) => s.settings.currency);
   const groups = useMemo(() => {
-    const out: { key: string; date: Date; items: Transaction[]; total: number }[] = [];
+    const out: Group[] = [];
     for (const t of items) {
-      const key = dayKey(t.date);
+      const d = new Date(t.date);
+      const key = by === 'day' ? dayKey(t.date) : `${d.getFullYear()}-${d.getMonth()}`;
       let g = out[out.length - 1];
       if (!g || g.key !== key) {
-        g = { key, date: new Date(t.date), items: [], total: 0 };
+        g = { key, title: by === 'day' ? dayTitle(d) : monthTitle(d), items: [], total: 0 };
         out.push(g);
       }
       g.items.push(t);
       g.total += signed(t);
     }
     return out;
-  }, [items]);
+  }, [items, by]);
 
   return (
-    <View style={{ gap: 20 }}>
-      {groups.map((g) => (
+    <View style={{ gap: 18 }}>
+      {groups.map((g, gi) => (
         <View key={g.key}>
-          <View style={styles.dayHeader}>
-            <T v="label" muted>
-              {dayTitle(g.date)}
-            </T>
-            <T v="label" faint>
-              {formatMoney(g.total, currency, { sign: true })}
-            </T>
+          <View style={styles.header}>
+            <T v="h3">{g.title}</T>
+            {gi === 0 && onHeaderAction ? (
+              <Pressable onPress={onHeaderAction} hitSlop={8} style={[styles.headerBtn, { backgroundColor: c.accent }]}>
+                <Ionicons name="calendar-outline" size={17} color="#093030" />
+              </Pressable>
+            ) : (
+              <T v="caption" faint>
+                {formatMoney(g.total, currency, { sign: true })}
+              </T>
+            )}
           </View>
-          <View style={[styles.group, { backgroundColor: c.surface }]}>
-            {g.items.map((t, i) => (
-              <View key={t.id}>
-                {i > 0 ? <View style={[styles.divider, { backgroundColor: c.border }]} /> : null}
-                <TransactionRow tx={t} />
-              </View>
+          <View style={{ gap: 6 }}>
+            {g.items.map((t) => (
+              <TransactionRow key={t.id} tx={t} />
             ))}
           </View>
         </View>
@@ -82,8 +104,9 @@ export function GroupedTransactions({ items }: { items: Transaction[] }) {
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 12, paddingHorizontal: 14 },
-  dayHeader: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 8, paddingHorizontal: 4 },
-  group: { borderRadius: radius.lg, overflow: 'hidden', paddingVertical: 4 },
-  divider: { height: StyleSheet.hairlineWidth, marginLeft: 72 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 8 },
+  middle: { flex: 0.9, textAlign: 'center', fontSize: 13 },
+  amount: { flex: 1.1, textAlign: 'right' },
+  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 },
+  headerBtn: { width: 32, height: 30, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
 });
