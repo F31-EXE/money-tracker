@@ -49,6 +49,13 @@
     ],
     "experiments": {
       "typedRoutes": false
-    }
+    },
+    "extra": {
+      "router": {},
+      "eas": {
+        "projectId": "638cc227-111f-4358-9e56-7d72885d8205"
+      }
+    },
+    "owner": "f31"
   }
 }
