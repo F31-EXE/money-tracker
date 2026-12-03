@@ -172,12 +172,10 @@ async function start(uid: string) {
   session = current;
   useSync.setState({ status: 'connecting' });
   try {
-    // 1) Pull everything.
-    for (const c of COLLECTIONS) {
-      const snap = await getDocs(userCol(uid, c));
-      if (session !== current) return;
-      applySnapshotDocs(c, snap.docs);
-    }
+    // 1) Pull everything (collections in parallel — on a real network this is the slow part).
+    const snaps = await Promise.all(COLLECTIONS.map((c) => getDocs(userCol(uid, c))));
+    if (session !== current) return;
+    COLLECTIONS.forEach((c, i) => applySnapshotDocs(c, snaps[i].docs));
     const st = await getDoc(settingsDoc(uid));
     if (st.exists()) useStore.getState().applyRemoteSettings(st.data() as Settings);
 
@@ -210,6 +208,8 @@ async function start(uid: string) {
         if (s.dirty !== prev.dirty && s.dirty.length) schedulePush();
       }),
     );
+    // Edits made while we were connecting haven't triggered a push yet.
+    if (useStore.getState().dirty.length) schedulePush(0);
     useSync.setState({ status: 'ok', lastSync: Date.now(), error: undefined });
   } catch (e) {
     if (session !== current) return;
