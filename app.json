@@ -7,7 +7,7 @@
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
-    "backgroundColor": "#0B0B10",
+    "backgroundColor": "#052224",
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.moneta.tracker",
@@ -18,7 +18,7 @@
     "android": {
       "package": "com.moneta.tracker",
       "adaptiveIcon": {
-        "backgroundColor": "#0B0B10",
+        "backgroundColor": "#00B88C",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
@@ -32,7 +32,20 @@
     },
     "plugins": [
       "expo-router",
-      "expo-font"
+      "expo-font",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 160,
+          "resizeMode": "contain",
+          "backgroundColor": "#00D09E",
+          "dark": {
+            "image": "./assets/splash-icon.png",
+            "backgroundColor": "#052224"
+          }
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": false
