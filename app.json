@@ -10,7 +10,10 @@
     "backgroundColor": "#0B0B10",
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.moneta.tracker"
+      "bundleIdentifier": "com.moneta.tracker",
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false
+      }
     },
     "android": {
       "package": "com.moneta.tracker",
