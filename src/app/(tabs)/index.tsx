@@ -63,7 +63,7 @@ export default function Home() {
           containerStyle={styles.heroLeft}
           style={{ alignItems: 'center' }}
         >
-          <Ring value={goal ? goal.saved / goal.target : savings} size={76} stroke={3.5} color={c.blueDeep} track="#F1FFF3">
+          <Ring value={goal ? goal.saved / goal.target : savings} size={76} stroke={3.5} color="#052224" track="#F1FFF3">
             {goal ? <Ionicons name={goal.icon as any} size={22} color="#052224" /> : null}
             <T v={goal ? 'caption' : 'h3'} color="#052224" style={{ fontFamily: font.semibold }}>
               {Math.round((goal ? goal.saved / goal.target : savings) * 100)}%
@@ -93,7 +93,7 @@ export default function Home() {
               <T v="caption" color="#052224" numberOfLines={1}>
                 {week.top ? `${week.top.category.name} за неделю` : 'Расходы за неделю'}
               </T>
-              <T v="h3" color={c.blueDeep} style={{ fontFamily: font.semibold }} numberOfLines={1}>
+              <T v="h3" color="#052224" style={{ fontFamily: font.semibold }} numberOfLines={1}>
                 {week.top ? '−' + formatMoney(week.top.total, currency) : formatMoney(0, currency)}
               </T>
             </View>

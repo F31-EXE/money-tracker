@@ -4,7 +4,7 @@ import { useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { BudgetSummary } from '@/components/BudgetSummary';
 import { Donut, IncomeExpenseChart } from '@/components/charts';
-import { Card, Empty, HeaderButton, IconBubble, Progress, SectionHeader, Segmented, SheetScreen, T } from '@/components/ui';
+import { Card, Empty, HeaderButton, IconBubble, Progress, SectionHeader, Segmented, SheetScreen, T, Tap } from '@/components/ui';
 import { formatMoney, plural } from '@/lib/format';
 import { buckets, periodOptions, rangeLabel, type Period } from '@/lib/period';
 import { byCategoryWhere } from '@/lib/stats';
@@ -69,8 +69,15 @@ export default function Stats() {
             </Donut>
           </View>
           <View style={{ gap: 14 }}>
-            {slices.slice(0, 6).map((s) => (
-              <View key={s.category.id} style={styles.catRow}>
+            {slices.map((s) => (
+              <Tap
+                key={s.category.id}
+                scale={0.98}
+                onPress={() =>
+                  router.push({ pathname: '/category/[id]', params: { id: s.category.id, from: from.toISOString(), range: rangeLabel[period] } })
+                }
+                style={styles.catRow}
+              >
                 <IconBubble icon={s.category.icon} color={s.category.color} size={44} />
                 <View style={{ flex: 1, gap: 6 }}>
                   <View style={styles.between}>
@@ -84,7 +91,8 @@ export default function Stats() {
                     {Math.round(s.share * 100)}% · {s.count} {plural(s.count, ['операция', 'операции', 'операций'])}
                   </T>
                 </View>
-              </View>
+                <Ionicons name="chevron-forward" size={18} color={c.textFaint} />
+              </Tap>
             ))}
           </View>
         </>

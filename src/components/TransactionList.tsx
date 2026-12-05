@@ -7,7 +7,7 @@ import { formatMoney } from '@/lib/format';
 import { signed } from '@/lib/stats';
 import { useStore, type Transaction } from '@/store';
 import { font, useTheme } from '@/theme';
-import { IconBubble, T, Tap, VDivider } from './ui';
+import { IconBubble, T, Tap } from './ui';
 
 const MONTHS_GEN = ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'];
 
@@ -26,22 +26,26 @@ export function TransactionRow({ tx }: { tx: Transaction }) {
       style={styles.row}
     >
       <IconBubble icon={category?.icon ?? 'help'} color={category?.color ?? c.blue} />
-      <View style={{ flex: 1.3, gap: 2 }}>
-        <T v="h3" numberOfLines={1}>
-          {category?.name ?? 'Без категории'}
-        </T>
+      {/* Stacked lines instead of columns, so nothing gets squeezed on narrow phones. */}
+      <View style={{ flex: 1, gap: 3 }}>
+        <View style={styles.top}>
+          <T v="h3" numberOfLines={1} style={{ flex: 1 }}>
+            {category?.name ?? 'Без категории'}
+          </T>
+          <T v="h3" color={income ? c.text : blue} numberOfLines={1} style={styles.amount}>
+            {formatMoney(signed(tx), currency, { sign: true })}
+          </T>
+        </View>
+        {tx.note ? (
+          <T v="caption" muted numberOfLines={2}>
+            {tx.note}
+          </T>
+        ) : null}
         <T v="caption" color={blue} numberOfLines={1} style={{ fontFamily: font.semibold }}>
           {timeLabel(d)} · {d.getDate()} {MONTHS_GEN[d.getMonth()]}
+          {account ? ` · ${account.name}` : ''}
         </T>
       </View>
-      <VDivider color={c.accent} />
-      <T v="caption" muted numberOfLines={2} style={styles.middle}>
-        {tx.note || account?.name || ''}
-      </T>
-      <VDivider color={c.accent} />
-      <T v="h3" color={income ? c.text : blue} numberOfLines={1} style={styles.amount}>
-        {formatMoney(signed(tx), currency, { sign: income })}
-      </T>
     </Tap>
   );
 }
@@ -105,8 +109,8 @@ export function GroupedTransactions({
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 8 },
-  middle: { flex: 0.9, textAlign: 'center', fontSize: 13 },
-  amount: { flex: 1.1, textAlign: 'right' },
+  top: { flexDirection: 'row', alignItems: 'baseline', gap: 10 },
+  amount: { flexShrink: 0, textAlign: 'right' },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 },
   headerBtn: { width: 32, height: 30, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
 });

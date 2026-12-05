@@ -1,5 +1,5 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { GroupedTransactions } from '@/components/TransactionList';
 import { Button, Empty, HeaderButton, IconBubble, Progress, SheetScreen, T, Tap } from '@/components/ui';
@@ -10,13 +10,17 @@ import { useTheme } from '@/theme';
 
 export default function CategoryDetail() {
   const { c } = useTheme();
-  const { id } = useLocalSearchParams<{ id: string }>();
+  // Opened from Analytics: `from` limits the list to the chosen period.
+  const { id, from, range } = useLocalSearchParams<{ id: string; from?: string; range?: string }>();
   const category = useStore((s) => s.categories.find((x) => x.id === id));
   const all = useStore((s) => s.transactions);
   const currency = useStore((s) => s.settings.currency);
-  const items = useMemo(() => all.filter((t) => t.categoryId === id), [all, id]);
-  const month = monthTotals(items, new Date());
-  const total = items.reduce((s, t) => s + t.amount, 0);
+  const catItems = useMemo(() => all.filter((t) => t.categoryId === id), [all, id]);
+  const items = useMemo(() => (from ? catItems.filter((t) => t.date >= from) : catItems), [catItems, from]);
+  const [limit, setLimit] = useState(120);
+  const periodTotal = items.reduce((s, t) => s + t.amount, 0);
+  const month = monthTotals(catItems, new Date());
+  const total = catItems.reduce((s, t) => s + t.amount, 0);
 
   if (!category) {
     return (
@@ -45,13 +49,15 @@ export default function CategoryDetail() {
           <IconBubble icon={category.icon} color={category.color} size={64} />
           <View style={{ flex: 1 }}>
             <T v="caption" color={c.headerText}>
-              В этом месяце
+              {from ? (range ? range[0].toUpperCase() + range.slice(1) : 'За период') : 'В этом месяце'}
             </T>
             <T v="display" color="#FFFFFF" style={{ fontSize: 26 }} numberOfLines={1} adjustsFontSizeToFit>
-              {formatMoney(monthValue, currency)}
+              {formatMoney(from ? periodTotal : monthValue, currency)}
             </T>
             <T v="sub" color={c.headerText}>
-              Всего {formatMoney(total, currency)} · {items.length} {plural(items.length, ['операция', 'операции', 'операций'])}
+              {from
+                ? `${items.length} ${plural(items.length, ['операция', 'операции', 'операций'])}`
+                : `Всего ${formatMoney(total, currency)} · ${items.length} ${plural(items.length, ['операция', 'операции', 'операций'])}`}
             </T>
           </View>
         </View>
@@ -76,8 +82,20 @@ export default function CategoryDetail() {
         </>
       }
     >
+      {from ? (
+        <Tap onPress={() => router.setParams({ from: '', range: '' })} containerStyle={{ alignSelf: 'center', marginBottom: 14 }}>
+          <T v="label" color={c.income}>
+            Показать за всё время
+          </T>
+        </Tap>
+      ) : null}
       {items.length ? (
-        <GroupedTransactions items={items.slice(0, 120)} by="month" />
+        <>
+          <GroupedTransactions items={items.slice(0, limit)} by="month" />
+          {items.length > limit ? (
+            <Button title={`Показать ещё ${Math.min(120, items.length - limit)}`} kind="ghost" style={{ marginTop: 16 }} onPress={() => setLimit((n) => n + 120)} />
+          ) : null}
+        </>
       ) : (
         <Empty icon={category.icon} title="Пока пусто" text="В этой категории ещё нет операций." />
       )}
