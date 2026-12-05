@@ -76,6 +76,17 @@ export type Goal = Synced & {
   deadline?: string;
 };
 
+/** "Operations described like `key` belong to `categoryId`" — learned when sorting, used on import. */
+export type Rule = Synced & {
+  id: string;
+  type: TxType;
+  /** Normalised description, see noteKey(). */
+  key: string;
+  /** Description as the user saw it. */
+  label: string;
+  categoryId: string;
+};
+
 export type ThemePref = 'system' | 'dark' | 'light';
 
 export type Settings = {
@@ -91,5 +102,5 @@ export type Settings = {
 };
 
 /** Collections that sync one document per record. */
-export const COLLECTIONS = ['transactions', 'categories', 'accounts', 'transfers', 'recurring', 'goals'] as const;
+export const COLLECTIONS = ['transactions', 'categories', 'accounts', 'transfers', 'recurring', 'goals', 'rules'] as const;
 export type CollectionName = (typeof COLLECTIONS)[number];

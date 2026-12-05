@@ -1,4 +1,5 @@
-import type { Category, TxType } from '@/store/types';
+import type { Category, Rule, TxType } from '@/store/types';
+import { matchRule } from './rules';
 
 /**
  * Bank statement import. Handles the CSV exports of Т-Банк and Сбербанк
@@ -201,14 +202,14 @@ export function parseStatement(text: string): ParseResult {
 
 // ---------- categories ----------
 
-const rules: [RegExp, string][] = [
+const keywordRules: [RegExp, string][] = [
   [/супермаркет|продукт|пятерочк|перекрест|магнит|вкусвилл|лента|ашан|дикси|азбука|окей|metro|самокат|food|grocer/, 'food'],
-  [/ресторан|кафе|кофе|фастфуд|бар|coffee|burger|kfc|вкусно|шоколадниц|додо|якитория|restaurant|cafe/, 'cafe'],
+  [/ресторан|кафе|кофе|фастфуд|(^|\s)бар(\s|$)|coffee|burger|kfc|вкусно|шоколадниц|додо|якитория|restaurant|cafe/, 'cafe'],
   [/такси|транспорт|метро|каршеринг|топливо|азс|лукойл|газпромнефть|роснефть|yandex.?go|uber|парковк|авто/, 'transport'],
   [/жкх|коммунал|аренд|квартплат|электроэнерг|интернет|связь|мтс|билайн|мегафон|теле2|ростелеком/, 'home'],
   [/одежд|обув|маркетплейс|wildberries|ozon|озон|вайлдберриз|lamoda|dns|м\.видео|эльдорадо|ikea|leroy|леруа|хозтовар/, 'shopping'],
   [/аптек|медицин|здоровь|клиник|стоматолог|фитнес|спорт/, 'health'],
-  [/кино|развлечен|театр|концерт|игр|steam|playstation|книг/, 'fun'],
+  [/кино|развлечен|театр|концерт|(^|\s)игр(ы|а)?(\s|$)|steam|playstation|книг/, 'fun'],
   [/подписк|yandex.?plus|яндекс плюс|кинопоиск|ivi|okko|spotify|apple\.com|google|netflix|youtube/, 'subs'],
   [/путешеств|авиа|отел|ржд|аэрофлот|booking|туту|ostrovok|airbnb/, 'travel'],
   [/зарплат|заработн|аванс|salary/, 'salary'],
@@ -216,13 +217,16 @@ const rules: [RegExp, string][] = [
 ];
 
 /** Guess a category from the bank's own category and the description. */
-export function guessCategory(row: ParsedRow, categories: Category[]) {
+export function guessCategory(row: ParsedRow, categories: Category[], rules: Rule[] = []) {
+  // The user's own rules win over any guessing.
+  const ruled = matchRule(rules, row.type, row.description);
+  if (ruled && categories.some((c) => c.id === ruled)) return ruled;
   const text = norm(`${row.bankCategory} ${row.description}`);
   const ofType = categories.filter((c) => c.type === row.type);
   // A user category whose name appears in the text wins.
   const byName = ofType.find((c) => c.name.length > 2 && text.includes(norm(c.name)));
   if (byName) return byName.id;
-  for (const [re, id] of rules) {
+  for (const [re, id] of keywordRules) {
     if (re.test(text) && ofType.some((c) => c.id === id)) return id;
   }
   return row.type === 'income' ? 'other-inc' : 'other-exp';

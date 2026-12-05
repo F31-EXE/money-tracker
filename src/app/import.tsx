@@ -21,6 +21,7 @@ async function readBytes(asset: DocumentPicker.DocumentPickerAsset) {
 export default function Import() {
   const { c } = useTheme();
   const categories = useStore((s) => s.categories);
+  const rules = useStore((s) => s.rules);
   const accounts = useStore((s) => s.accounts);
   const currency = useStore((s) => s.settings.currency);
   const importTransactions = useStore((s) => s.importTransactions);
@@ -51,7 +52,7 @@ export default function Import() {
       setRows(
         parsed.rows.map((r) => {
           const id = importId(r.key);
-          return { ...r, id, categoryId: guessCategory(r, categories), transfer: looksLikeTransfer(r), exists: have.has(id) };
+          return { ...r, id, categoryId: guessCategory(r, categories, rules), transfer: looksLikeTransfer(r), exists: have.has(id) };
         }),
       );
       setBank(parsed.bank);

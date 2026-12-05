@@ -11,6 +11,7 @@ import {
   type CollectionName,
   type Goal,
   type Recurring,
+  type Rule,
   type Settings,
   type Transaction,
   type Transfer,
@@ -25,6 +26,7 @@ type Data = {
   transfers: Transfer[];
   recurring: Recurring[];
   goals: Goal[];
+  rules: Rule[];
   settings: Settings;
 };
 
@@ -55,6 +57,10 @@ type Actions = {
   saveGoal: (g: Draft<Goal>) => void;
   deleteGoal: (id: string) => void;
   contributeGoal: (id: string, delta: number) => void;
+  /** Moves the given transactions to another category. */
+  recategorize: (ids: string[], categoryId: string) => void;
+  saveRule: (r: Omit<Rule, 'updatedAt'>) => void;
+  deleteRule: (id: string) => void;
   updateSettings: (s: Partial<Settings>) => void;
   loadDemo: () => void;
   resetAll: () => void;
@@ -74,6 +80,7 @@ const initialData = (): Data => ({
   transfers: [],
   recurring: [],
   goals: [],
+  rules: [],
   settings: { currency: 'RUB', theme: 'system', monthlyBudget: 0, name: '' },
 });
 
@@ -163,8 +170,10 @@ export const useStore = create<State & Actions>()(
             if (!cat || id === fallback) return s;
             const [transactions, txKeys] = touch('transactions', s.transactions, (t) => t.categoryId === id, (t) => ({ ...t, categoryId: fallback }));
             const [recurring, rKeys] = touch('recurring', s.recurring, (r) => r.categoryId === id, (r) => ({ ...r, categoryId: fallback }));
-            const dropped = drop('categories', [id], s);
-            return { ...dropped, transactions, recurring, dirty: addDirty(dropped.dirty!, [...txKeys, ...rKeys]) };
+            const deadRules = s.rules.filter((r) => r.categoryId === id).map((r) => r.id);
+            const afterRules = drop('rules', deadRules, s);
+            const dropped = drop('categories', [id], { ...s, ...afterRules } as State);
+            return { ...afterRules, ...dropped, transactions, recurring, dirty: addDirty(dropped.dirty!, [...txKeys, ...rKeys]) };
           }),
 
         saveAccount: (a) => void put('accounts', a),
@@ -239,6 +248,15 @@ export const useStore = create<State & Actions>()(
           const g = get().goals.find((x) => x.id === id);
           if (g) put('goals', { ...g, saved: Math.max(0, Math.round((g.saved + delta) * 100) / 100) });
         },
+
+        recategorize: (ids, categoryId) =>
+          set((s) => {
+            const wanted = new Set(ids);
+            const [transactions, keys] = touch('transactions', s.transactions, (t) => wanted.has(t.id), (t) => ({ ...t, categoryId }));
+            return { transactions, dirty: addDirty(s.dirty, keys) };
+          }),
+        saveRule: (r) => void put('rules', r),
+        deleteRule: (id) => set((s) => drop('rules', [id], s)),
 
         updateSettings: (patch) =>
           set((s) => ({ settings: { ...s.settings, ...patch, updatedAt: Date.now() }, dirty: addDirty(s.dirty, ['settings']) })),
@@ -358,7 +376,7 @@ export const useStore = create<State & Actions>()(
     },
     {
       name: 'moneta-store',
-      version: 3,
+      version: 4,
       storage: createJSONStorage(() => AsyncStorage),
       migrate: (persisted, version) => {
         const s = persisted as State;
@@ -378,6 +396,7 @@ export const useStore = create<State & Actions>()(
           s.tombstones = s.tombstones ?? {};
           s.dirty = s.dirty ?? [];
         }
+        if (version < 4) s.rules = s.rules ?? [];
         return s;
       },
     },

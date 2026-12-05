@@ -89,6 +89,15 @@ export default function CategoryDetail() {
           </T>
         </Tap>
       ) : null}
+      {catItems.length > 1 ? (
+        <Button
+          title={category.id.startsWith('other') ? 'Разобрать по категориям' : 'Разобрать по описаниям'}
+          icon="funnel-outline"
+          kind={category.id.startsWith('other') ? 'primary' : 'ghost'}
+          style={{ marginBottom: 18 }}
+          onPress={() => router.push({ pathname: '/category/sort', params: { id: category.id } })}
+        />
+      ) : null}
       {items.length ? (
         <>
           <GroupedTransactions items={items.slice(0, limit)} by="month" />
